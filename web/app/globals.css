@@ -1,0 +1,106 @@
+@tailwind base;
+@tailwind components;
+@tailwind utilities;
+
+:root {
+  --font-display: "Space Grotesk", system-ui, sans-serif;
+  --font-body: "Inter", system-ui, sans-serif;
+  --font-mono: "JetBrains Mono", ui-monospace, monospace;
+
+  --silver-0: #F5F6F8;
+  --silver-1: #E9ECF0;
+  --silver-2: #DCE1E7;
+  --ink: #10151C;
+  --ink-soft: #3A4453;
+  --line: #C9D0DA;
+  --act: #159FDC;
+  --act-ink: #0A4E70;
+  --healthy: #6FA80E;
+  --alert: #E01F1F;
+}
+
+* { box-sizing: border-box; }
+
+body {
+  color: var(--ink);
+  font-family: var(--font-body);
+  min-height: 100vh;
+  background:
+    linear-gradient(120deg, #EFF1F4 0%, #E4E8ED 45%, #F3F5F7 100%);
+  position: relative;
+}
+
+/* Topographic map overlay — faint contour lines behind everything. */
+body::before {
+  content: "";
+  position: fixed;
+  inset: 0;
+  z-index: 0;
+  pointer-events: none;
+  background-image: url("/topo.svg");
+  background-size: 900px 900px;
+  opacity: 0.5;
+  mask-image: radial-gradient(120% 90% at 50% 0%, #000 40%, transparent 90%);
+}
+
+#root, main, header { position: relative; z-index: 1; }
+
+.card {
+  background: rgba(255,255,255,0.72);
+  backdrop-filter: blur(8px);
+  border: 1px solid var(--line);
+  border-radius: 16px;
+  box-shadow: 0 1px 2px rgba(16,21,28,0.04), 0 12px 40px -18px rgba(16,21,28,0.18);
+}
+
+.btn {
+  background: var(--act);
+  color: #fff;
+  font-weight: 700;
+  border-radius: 11px;
+  padding: 0.75rem 1.2rem;
+  transition: transform .12s ease, filter .12s ease;
+  box-shadow: 0 6px 18px -8px rgba(21,159,220,0.7);
+}
+.btn:hover { filter: brightness(1.05); transform: translateY(-1px); }
+.btn:disabled { opacity: .4; cursor: not-allowed; transform: none; }
+
+.btn-ghost {
+  background: rgba(255,255,255,0.6);
+  border: 1px solid var(--line);
+  color: var(--ink);
+  border-radius: 11px;
+  padding: 0.75rem 1.2rem;
+  font-weight: 600;
+  transition: border-color .12s ease;
+}
+.btn-ghost:hover { border-color: var(--act); }
+
+.field {
+  background: #fff;
+  border: 1px solid var(--line);
+  border-radius: 11px;
+  padding: 0.7rem 0.9rem;
+  color: var(--ink);
+  width: 100%;
+}
+.field:focus { outline: none; border-color: var(--act); box-shadow: 0 0 0 3px rgba(21,159,220,0.15); }
+
+.eyebrow { letter-spacing: .2em; text-transform: uppercase; font-size: .7rem; font-weight: 600; color: var(--ink-soft); }
+.mono { font-family: var(--font-mono); }
+
+.text-mute { color: var(--ink-soft); }
+.text-soft { color: var(--ink); }
+
+/* Motion */
+@keyframes rise { from { opacity: 0; transform: translateY(16px); } to { opacity: 1; transform: translateY(0); } }
+@keyframes sweep { from { stroke-dashoffset: var(--len); } to { stroke-dashoffset: 0; } }
+@keyframes pulse-ring { 0%,100% { opacity: .5; } 50% { opacity: 1; } }
+.rise { animation: rise .7s cubic-bezier(.2,.7,.2,1) both; }
+.rise-2 { animation: rise .7s .12s cubic-bezier(.2,.7,.2,1) both; }
+.rise-3 { animation: rise .7s .24s cubic-bezier(.2,.7,.2,1) both; }
+.rise-4 { animation: rise .7s .36s cubic-bezier(.2,.7,.2,1) both; }
+
+@media (prefers-reduced-motion: reduce) {
+  .rise, .rise-2, .rise-3, .rise-4 { animation: none; }
+}

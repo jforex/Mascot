@@ -1,0 +1,22 @@
+# secrets
+.env
+recovery/
+
+# node
+node_modules/
+.next/
+dist/
+
+# foundry
+contracts/out/
+contracts/cache/
+contracts/broadcast/
+
+# os
+.DS_Store
+
+.env.local
+web/.env.local
+recovery/
+**/.env
+**/.env.local

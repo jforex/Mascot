@@ -1,0 +1,215 @@
+"use client";
+
+import { useState, useRef } from "react";
+
+type Stage = "login" | "creating" | "ready" | "filing" | "result";
+
+export default function ClaimPortal() {
+  const [stage, setStage] = useState<Stage>("login");
+  const [email, setEmail] = useState("");
+  const [wallet, setWallet] = useState("");
+  const [status, setStatus] = useState("");
+  const [outcome, setOutcome] = useState<any>(null);
+  const sdkRef = useRef<any>(null);
+  const tokenRef = useRef<{ userToken: string; encryptionKey: string } | null>(null);
+
+  // Claim form fields
+  const [policyId, setPolicyId] = useState("");
+  const [identifier, setIdentifier] = useState("");
+  const [peril, setPeril] = useState("flood");
+  const [lat, setLat] = useState("");
+  const [lng, setLng] = useState("");
+  const [imageBase64, setImageBase64] = useState("");
+  const [imageMime, setImageMime] = useState("image/jpeg");
+
+  async function startLogin() {
+    if (!email) return;
+    setStage("creating");
+    setStatus("Setting up your secure wallet…");
+    try {
+      // 1. Backend: create user + token
+      const r = await fetch("/api/claimer/user", {
+        method: "POST", headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ userId: email }),
+      });
+      const { userToken, encryptionKey, error } = await r.json();
+      if (error) throw new Error(error);
+      tokenRef.current = { userToken, encryptionKey };
+
+      // 2. Load the Web SDK (client-only) and establish device session
+      const { W3SSdk } = await import("@circle-fin/w3s-pw-web-sdk");
+      const sdk = new W3SSdk({ appSettings: { appId: process.env.NEXT_PUBLIC_CIRCLE_APP_ID! } });
+      await sdk.getDeviceId(); // required or execute() silently fails
+      sdk.setAuthentication({ userToken, encryptionKey });
+      sdkRef.current = sdk;
+
+     // 3. Backend: init PIN + wallet -> challengeId
+      const w = await fetch("/api/claimer/init-wallet", {
+        method: "POST", headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ userToken }),
+      });
+      const initData = await w.json();
+
+      // Returning user already has a wallet — skip creation, fetch address, go to form.
+      if (initData.error || !initData.challengeId) {
+        const wr = await fetch("/api/claimer/wallet", {
+          method: "POST", headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({ userToken }),
+        });
+        const { address } = await wr.json();
+        if (address) {
+          setWallet(address);
+          setStage("ready");
+          setStatus("");
+          return;
+        }
+        throw new Error(initData.error || "Could not create or find wallet");
+      }
+      const challengeId = initData.challengeId;
+
+      // 4. Client: user sets PIN via Circle's hosted UI
+      setStatus("Choose a PIN to secure your wallet…");
+      sdk.execute(challengeId, async (err: any) => {
+        if (err) { setStatus("PIN setup failed: " + err.message); setStage("login"); return; }
+        // 5. Fetch the new wallet address
+        const wr = await fetch("/api/claimer/wallet", {
+          method: "POST", headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({ userToken }),
+        });
+        const { address } = await wr.json();
+        setWallet(address);
+        setStage("ready");
+        setStatus("");
+      });
+    } catch (e: any) {
+      setStatus("Error: " + e.message);
+      setStage("login");
+    }
+  }
+
+  function onFile(e: React.ChangeEvent<HTMLInputElement>) {
+    const file = e.target.files?.[0];
+    if (!file) return;
+    setImageMime(file.type || "image/jpeg");
+    const reader = new FileReader();
+    reader.onload = () => setImageBase64(String(reader.result).split(",")[1]);
+    reader.readAsDataURL(file);
+  }
+
+  function useMyLocation() {
+    navigator.geolocation.getCurrentPosition((pos) => {
+      setLat(pos.coords.latitude.toFixed(4));
+      setLng(pos.coords.longitude.toFixed(4));
+    });
+  }
+
+  async function fileClaim() {
+    setStage("filing");
+    setStatus("Verifying the disaster and assessing damage…");
+    try {
+      const agentUrl = process.env.NEXT_PUBLIC_AGENT_URL ?? "http://localhost:8787";
+      const r = await fetch(`${agentUrl}/claim`, {
+        method: "POST", headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ policyId, identifier, peril, lat, lng, claimer: wallet, imageBase64, imageMime }),
+      });
+      const data = await r.json();
+      setOutcome(data);
+      setStage("result");
+    } catch (e: any) {
+      setStatus("Error: " + e.message);
+      setStage("ready");
+    }
+  }
+
+  return (
+    <div className="py-8 max-w-xl">
+      <p className="eyebrow mb-3 rise">Claimer portal</p>
+      <h1 className="rise font-display font-bold text-ink text-4xl mb-6">File a triage claim</h1>
+
+      {stage === "login" && (
+        <div className="card p-8 rise-2 space-y-4">
+          <p className="text-mute">Sign in with your email. We'll create a secure wallet for your payout — no crypto app needed.</p>
+          <input className="field" type="email" placeholder="you@example.com" value={email} onChange={(e) => setEmail(e.target.value)} />
+          <button className="btn w-full" onClick={startLogin} disabled={!email}>Continue</button>
+          {status && <p className="text-sm text-alert">{status}</p>}
+        </div>
+      )}
+
+      {(stage === "creating") && (
+        <div className="card p-8 rise-2">
+          <p className="text-ink font-semibold">{status}</p>
+          <p className="text-sm text-mute mt-2">A Circle wallet is being created and secured with your PIN.</p>
+        </div>
+      )}
+
+      {(stage === "ready" || stage === "filing") && (
+        <div className="card p-8 rise-2 space-y-4">
+          <div className="text-sm text-mute">
+            Wallet ready: <span className="mono text-ink">{wallet?.slice(0, 10)}…{wallet?.slice(-6)}</span>
+          </div>
+          <Field label="Policy ID">
+            <input className="field mono text-sm" value={policyId} onChange={(e) => setPolicyId(e.target.value)} placeholder="0x… (from your provider)" />
+          </Field>
+          <Field label="Your identifier">
+            <input className="field" value={identifier} onChange={(e) => setIdentifier(e.target.value)} placeholder="the ID your provider enrolled" />
+          </Field>
+          <Field label="Peril">
+            <select className="field" value={peril} onChange={(e) => setPeril(e.target.value)}>
+              <option value="flood">Flood</option>
+              <option value="wildfire">Wildfire</option>
+              <option value="earthquake">Earthquake</option>
+              <option value="weather">Storm / weather</option>
+            </select>
+          </Field>
+          <Field label="Location">
+            <div className="flex gap-2">
+              <input className="field mono" value={lat} onChange={(e) => setLat(e.target.value)} placeholder="lat" />
+              <input className="field mono" value={lng} onChange={(e) => setLng(e.target.value)} placeholder="lng" />
+              <button className="btn-ghost text-sm whitespace-nowrap" onClick={useMyLocation}>Use my location</button>
+            </div>
+          </Field>
+          <Field label="Photo of the damage">
+            <input type="file" accept="image/*" onChange={onFile} className="text-sm text-mute" />
+          </Field>
+          <button className="btn w-full" onClick={fileClaim}
+            disabled={stage === "filing" || !policyId || !identifier || !lat || !lng || !imageBase64}>
+            {stage === "filing" ? "Processing…" : "Submit claim"}
+          </button>
+          {status && <p className="text-sm text-mute">{status}</p>}
+        </div>
+      )}
+
+      {stage === "result" && outcome && (
+        <div className={`card p-8 rise-2 ${outcome.ok ? "border-healthy" : "border-alert"}`}>
+          {outcome.ok ? (
+            <>
+              <h2 className="font-display font-bold text-2xl text-healthy mb-3">Payout sent</h2>
+              <p className="mono text-3xl text-ink mb-4">${outcome.payout} USDC</p>
+              <div className="text-sm text-mute space-y-1">
+                <p>Damage score: {outcome.damage?.score}/100 ({outcome.damage?.severity})</p>
+                <p>Verified by: {outcome.verification?.confirmedBy?.join(", ")}</p>
+                <p>Evidence: <span className="mono">{outcome.imageHash?.slice(0, 14)}…</span></p>
+                <p>Payout tx: <span className="mono">{outcome.payoutTx?.slice(0, 14)}…</span></p>
+              </div>
+            </>
+          ) : (
+            <>
+              <h2 className="font-display font-bold text-2xl text-alert mb-2">Claim not approved</h2>
+              <p className="text-mute">Stage: {outcome.stage}</p>
+              <p className="text-ink mt-1">{outcome.reason}</p>
+            </>
+          )}
+        </div>
+      )}
+    </div>
+  );
+}
+
+function Field({ label, children }: { label: string; children: React.ReactNode }) {
+  return (
+    <div>
+      <label className="eyebrow block mb-2">{label}</label>
+      {children}
+    </div>
+  );
+}
