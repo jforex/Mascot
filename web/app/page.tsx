@@ -1,6 +1,18 @@
+"use client";
+
 import Link from "next/link";
+import { useEffect } from "react";
+import { useRole } from "./role-context";
 
 export default function Home() {
+  const { setRole, clearRole } = useRole();
+
+  // The landing is the role fork, so reaching it resets the choice — a direct
+  // visit to "/" shouldn't keep showing the previous role's tabs.
+  useEffect(() => {
+    clearRole();
+  }, [clearRole]);
+
   return (
     <div className="py-12">
       <p className="eyebrow mb-5 rise">Emergency triage · Arc · USDC settlement</p>
@@ -16,7 +28,8 @@ export default function Home() {
       </p>
 
       <div className="mt-14 grid md:grid-cols-2 gap-6">
-        <Link href="/dashboard" className="card rise-2 p-8 group hover:border-act transition-colors">
+        <Link href="/dashboard" onClick={() => setRole("provider")}
+          className="card rise-2 p-8 group hover:border-act transition-colors">
           <div className="flex items-center justify-between mb-4">
             <span className="eyebrow">Fund & cover</span>
             <Arrow />
@@ -29,7 +42,8 @@ export default function Home() {
           <p className="mt-4 text-sm font-semibold text-act">Connect wallet →</p>
         </Link>
 
-        <Link href="/claim" className="card rise-3 p-8 group hover:border-act transition-colors">
+        <Link href="/claim" onClick={() => setRole("claimer")}
+          className="card rise-3 p-8 group hover:border-act transition-colors">
           <div className="flex items-center justify-between mb-4">
             <span className="eyebrow">Affected by a disaster</span>
             <Arrow />

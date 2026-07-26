@@ -3,10 +3,23 @@
 import { useAccount, useConnect, useDisconnect, useChainId, useSwitchChain } from "wagmi";
 import { arcTestnet } from "@/lib/wagmi";
 import Link from "next/link";
+import { useRole } from "./role-context";
 
 function short(a?: string) {
   return a ? `${a.slice(0, 6)}…${a.slice(-4)}` : "";
 }
+
+// Each role only ever sees its own surface. Before a role is picked the nav is
+// empty, so the landing page's two cards are the only way forward.
+const NAV_BY_ROLE = {
+  provider: [
+    { href: "/dashboard", label: "Dashboard" },
+    { href: "/policy", label: "New policy" },
+    { href: "/enroll", label: "Enroll" },
+    { href: "/vault", label: "Vault" },
+  ],
+  claimer: [{ href: "/claim", label: "File a claim" }],
+} as const;
 
 export function ConnectBar() {
   const { address, isConnected } = useAccount();
@@ -15,6 +28,11 @@ export function ConnectBar() {
   const chainId = useChainId();
   const { switchChain } = useSwitchChain();
   const wrongChain = isConnected && chainId !== arcTestnet.id;
+  const { role, clearRole, ready } = useRole();
+
+  // Render no tabs until the stored role is known, so we never briefly show the
+  // wrong set on first paint.
+  const tabs = ready && role ? NAV_BY_ROLE[role] : [];
 
   return (
     <header className="border-b border-line/70 bg-white/40 backdrop-blur-md sticky top-0 z-50">
@@ -24,12 +42,19 @@ export function ConnectBar() {
           <span className="font-display text-xl font-bold text-ink tracking-tight">Mascot</span>
         </Link>
         <nav className="hidden md:flex items-center gap-7 text-sm font-medium text-mute">
-          <Link href="/dashboard" className="hover:text-act transition-colors">Dashboard</Link>
-          <Link href="/policy" className="hover:text-act transition-colors">New policy</Link>
-          <Link href="/enroll" className="hover:text-act transition-colors">Enroll</Link>
-          <Link href="/vault" className="hover:text-act transition-colors">Vault</Link>
+          {tabs.map((t) => (
+            <Link key={t.href} href={t.href} className="hover:text-act transition-colors">
+              {t.label}
+            </Link>
+          ))}
         </nav>
         <div className="flex items-center gap-3">
+          {ready && role && (
+            <Link href="/" onClick={clearRole}
+              className="hidden sm:inline text-xs font-medium text-mute hover:text-act transition-colors">
+              Switch role
+            </Link>
+          )}
           {wrongChain && (
             <button className="btn-ghost text-xs !py-2 !px-3 !border-alert text-alert"
               onClick={() => switchChain({ chainId: arcTestnet.id })}>

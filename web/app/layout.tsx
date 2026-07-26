@@ -2,6 +2,7 @@ import type { Metadata } from "next";
 import "./globals.css";
 import { Providers } from "./providers";
 import { ConnectBar } from "./connect-bar";
+import { RoleProvider } from "./role-context";
 
 export const metadata: Metadata = {
   title: "Mascot — Disaster Triage Insurance",
@@ -21,8 +22,10 @@ export default function RootLayout({ children }: { children: React.ReactNode }) 
       </head>
       <body>
         <Providers>
-          <ConnectBar />
-          <main className="mx-auto max-w-6xl px-6 py-8">{children}</main>
+          <RoleProvider>
+            <ConnectBar />
+            <main className="mx-auto max-w-6xl px-6 py-8">{children}</main>
+          </RoleProvider>
         </Providers>
       </body>
     </html>
