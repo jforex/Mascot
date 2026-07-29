@@ -1,7 +1,7 @@
 # Mascot
 
 Emergency disaster-triage insurance on Arc. Insurer-funded, USDC settlement.
-Fast triage payout — not final settlement.
+Fast triage payout, not final settlement.
 
 ## What it does
 
@@ -20,7 +20,7 @@ Fast triage payout — not final settlement.
 Each insurer owns their own `MascotVault` contract. They deposit/withdraw freely.
 The agent is a **limited operator**: it can only pay verified claims (capped
 per-claimer) and move funds to/from USYC within the insurer's rules. The insurer
-can revoke the agent at any time. No shared pool — funds are never commingled.
+can revoke the agent at any time. No shared pool, funds are never commingled.
 
 ## Layout
 
