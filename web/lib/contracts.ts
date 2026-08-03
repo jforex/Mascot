@@ -38,6 +38,44 @@ export const policyRegistryAbi = [
     ],
     outputs: [],
   },
+  {
+    type: "function",
+    name: "setActive",
+    stateMutability: "nonpayable",
+    inputs: [
+      { name: "policyId", type: "bytes32" },
+      { name: "active", type: "bool" },
+    ],
+    outputs: [],
+  },
+  {
+    // Auto-generated getter for the public `policies` mapping — returns every
+    // non-mapping/non-array field of the Policy struct, in declaration order.
+    // Verified directly against the deployed contract before relying on it.
+    type: "function",
+    name: "policies",
+    stateMutability: "view",
+    inputs: [{ name: "", type: "bytes32" }],
+    outputs: [
+      { name: "insurer", type: "address" },
+      { name: "vault", type: "address" },
+      { name: "name", type: "string" },
+      { name: "peril", type: "string" },
+      { name: "region", type: "string" },
+      { name: "identifierTypeHash", type: "bytes32" },
+      { name: "active", type: "bool" },
+    ],
+  },
+  {
+    type: "function",
+    name: "capOf",
+    stateMutability: "view",
+    inputs: [
+      { name: "policyId", type: "bytes32" },
+      { name: "identifierHash", type: "bytes32" },
+    ],
+    outputs: [{ name: "", type: "uint256" }],
+  },
 ] as const;
 
 export const vaultAbi = [
@@ -56,6 +94,15 @@ export const vaultAbi = [
   { type: "function", name: "deployAboveBalance", stateMutability: "view", inputs: [], outputs: [{ name: "", type: "uint256" }] },
   { type: "function", name: "deployPercentBps", stateMutability: "view", inputs: [], outputs: [{ name: "", type: "uint16" }] },
   { type: "function", name: "redeemBelowBalance", stateMutability: "view", inputs: [], outputs: [{ name: "", type: "uint256" }] },
+  {
+    type: "function", name: "remainingLimit", stateMutability: "view",
+    inputs: [
+      { name: "policyId", type: "bytes32" },
+      { name: "identifierHash", type: "bytes32" },
+      { name: "perClaimerCap", type: "uint256" },
+    ],
+    outputs: [{ name: "", type: "uint256" }],
+  },
 ] as const;
 
 export const erc20Abi = [

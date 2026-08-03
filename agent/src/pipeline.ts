@@ -1,11 +1,20 @@
 // The claim pipeline — Nion's pattern, end to end:
-// verify identity -> verify peril (real oracles) -> score damage (vision) ->
-// anchor evidence on-chain -> pay capped triage payout.
+// verify identity -> verify peril (real oracles) -> [verified mode: score damage,
+// anchor evidence] -> pay a triage payout.
+//
+// Two modes (off-chain flag — see storage/policy-modes.ts):
+//  - "verified": photo required. Damage-scored, evidence anchored on-chain,
+//    payout scaled by severity. This is the pipeline as it always worked.
+//  - "area": no photo. Once the peril is verified for the claimer's location
+//    and they're enrolled, everyone pays out — vision scoring, image hashing,
+//    and anchoring are all skipped since there's no photo to score or anchor.
+//    Payout is the claimer's full remaining cap, paid flat.
 import { parseUnits } from "viem";
 import { verifyPeril } from "./oracles/verify.js";
 import { Peril, Coords } from "./oracles/types.js";
 import { scoreDamage, PAYOUT_THRESHOLD } from "./vision/score.js";
 import { uploadImage } from "./storage/ipfs.js";
+import { ClaimMode } from "./storage/policy-modes.js";
 import {
   hashIdentifier, isEnrolled, capOf, isImageUsed,
   anchorClaim, payClaim, makeClaimRef,
@@ -19,14 +28,16 @@ export interface ClaimInput {
   peril: Peril;
   coords: Coords;
   claimer: `0x${string}`;  // payout recipient (Circle embedded wallet address)
-  imageBytes: Buffer;
+  imageBytes?: Buffer;     // verified mode only
   imageMime: string;
+  mode: ClaimMode;
 }
 
 export interface ClaimOutcome {
   ok: boolean;
   stage: string;
   reason?: string;
+  mode?: ClaimMode;
   verification?: any;
   damage?: any;
   cid?: string;
@@ -48,29 +59,52 @@ export async function runClaim(input: ClaimInput): Promise<ClaimOutcome> {
 
   // 1. Identity — must be enrolled on this policy.
   if (!(await isEnrolled(input.policyId, idHash))) {
-    return { ok: false, stage: "identity", reason: "Identifier not enrolled on this policy" };
+    return { ok: false, stage: "identity", reason: "Identifier not enrolled on this policy", mode: input.mode };
   }
   const cap = await capOf(input.policyId, idHash);
   if (cap === 0n) {
-    return { ok: false, stage: "identity", reason: "No coverage cap for this claimer" };
+    return { ok: false, stage: "identity", reason: "No coverage cap for this claimer", mode: input.mode };
   }
 
-  // 2. Peril — real multi-oracle verification.
+  // 2. Peril — real multi-oracle verification. Same for both modes.
   const verification = await verifyPeril(input.peril, input.coords);
   if (!verification.verified) {
-    return { ok: false, stage: "peril", reason: "No active disaster verified at location", verification };
+    return { ok: false, stage: "peril", reason: "No active disaster verified at location", verification, mode: input.mode };
+  }
+
+  if (input.mode === "area") {
+    // Area mode: no photo, no damage score, no anchor — peril + enrollment
+    // is the whole bar. Pay the claimer's full remaining cap in one shot.
+    const claimRef = makeClaimRef(input.policyId, idHash, "0x" + "0".repeat(64));
+    const payoutTx = await payClaim({
+      policyId: input.policyId, identifierHash: idHash, claimer: input.claimer,
+      amount: cap, perClaimerCap: cap, claimRef,
+    });
+    return {
+      ok: true,
+      stage: "paid",
+      mode: "area",
+      verification,
+      payout: (Number(cap) / 10 ** USDC_DECIMALS).toString(),
+      payoutTx,
+    };
+  }
+
+  // --- Verified mode (unchanged) ---
+  if (!input.imageBytes) {
+    return { ok: false, stage: "damage", reason: "This policy requires a damage photo", mode: "verified" };
   }
 
   // 3. Damage — vision score from the photo.
   const damage = await scoreDamage(input.imageBytes.toString("base64"), input.imageMime, input.peril);
   if (!damage.aboveThreshold) {
-    return { ok: false, stage: "damage", reason: `Damage below threshold (${damage.score} < ${PAYOUT_THRESHOLD})`, verification, damage };
+    return { ok: false, stage: "damage", reason: `Damage below threshold (${damage.score} < ${PAYOUT_THRESHOLD})`, verification, damage, mode: "verified" };
   }
 
   // 4. Store photo on IPFS + compute reuse-proof hash.
   const stored = await uploadImage(input.imageBytes, "claim.jpg");
   if (await isImageUsed(stored.imageHash)) {
-    return { ok: false, stage: "fraud", reason: "This photo has already been used in a claim", imageHash: stored.imageHash };
+    return { ok: false, stage: "fraud", reason: "This photo has already been used in a claim", imageHash: stored.imageHash, mode: "verified" };
   }
 
   // 5. Compute payout and anchor evidence on-chain.
@@ -92,6 +126,7 @@ export async function runClaim(input: ClaimInput): Promise<ClaimOutcome> {
   return {
     ok: true,
     stage: "paid",
+    mode: "verified",
     verification,
     damage,
     cid: stored.cid,

@@ -3,10 +3,12 @@
 import { useState } from "react";
 import { useAccount, useWriteContract } from "wagmi";
 import { parseUnits } from "viem";
+import Link from "next/link";
 import { CONTRACTS, policyRegistryAbi, USDC_DECIMALS } from "@/lib/contracts";
 import { hashIdentifier, hashBatch } from "@/lib/hash";
 
 type Row = { id: string; cap: string };
+const AGENT_URL = process.env.NEXT_PUBLIC_AGENT_URL ?? "http://localhost:8787";
 
 export default function Enroll() {
   const { isConnected } = useAccount();
@@ -14,6 +16,7 @@ export default function Enroll() {
   const [policyId, setPolicyId] = useState("");
   const [rows, setRows] = useState<Row[]>([]);
   const [error, setError] = useState("");
+  const [rosterSaveError, setRosterSaveError] = useState("");
 
   function onFile(e: React.ChangeEvent<HTMLInputElement>) {
     setError("");
@@ -40,7 +43,7 @@ export default function Enroll() {
     reader.readAsText(file);
   }
 
-  function submit() {
+  async function submit() {
     if (!policyId || rows.length === 0) return;
     const identifierHashes = rows.map((r) => hashIdentifier(r.id));
     const caps = rows.map((r) => parseUnits(r.cap, USDC_DECIMALS));
@@ -51,6 +54,25 @@ export default function Enroll() {
       functionName: "enrollBatch",
       args: [policyId as `0x${string}`, identifierHashes, caps, batchHash],
     });
+
+    // The hashes are already computed client-side, so the off-chain roster
+    // (which claimer hashes exist for this policy — see agent/src/storage/
+    // policies.ts) can be recorded right away rather than waiting on tx
+    // confirmation. Cap/remaining shown in "My Policies" always come live
+    // from the contracts — this list only supplies which hashes to look up.
+    setRosterSaveError("");
+    try {
+      const r = await fetch(`${AGENT_URL}/enrollments`, {
+        method: "POST", headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          policyId,
+          rows: rows.map((row, i) => ({ identifierHash: identifierHashes[i], cap: row.cap })),
+        }),
+      });
+      if (!r.ok) throw new Error(await r.text());
+    } catch (e: any) {
+      setRosterSaveError(`Enrolled on-chain, but couldn't save the claimer list to My Policies: ${e.message}. Claims will still work.`);
+    }
   }
 
   return (
@@ -103,10 +125,16 @@ export default function Enroll() {
         </button>
 
         {txHash && (
-          <p className="text-sm text-healthy">
-            Anchored · <span className="mono">{txHash.slice(0, 10)}…</span>
-          </p>
+          <div className="text-sm space-y-2">
+            <p className="text-healthy">
+              Anchored · <span className="mono">{txHash.slice(0, 10)}…</span>
+            </p>
+            <Link href="/policies" className="text-act hover:underline font-medium block">
+              View enrolled claimers in My Policies →
+            </Link>
+          </div>
         )}
+        {rosterSaveError && <p className="text-sm text-alert">{rosterSaveError}</p>}
       </div>
     </div>
   );

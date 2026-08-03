@@ -5,6 +5,8 @@ import { createGatewayMiddleware } from "@circle-fin/x402-batching/server";
 import type { PaymentRequest } from "@circle-fin/x402-batching/server";
 import { runClaim } from "./pipeline.js";
 import { verifyPeril } from "./oracles/verify.js";
+import { getPolicyMode, setPolicyMode, type ClaimMode } from "./storage/policy-modes.js";
+import { recordPolicy, listPoliciesByInsurer, recordEnrollment, listEnrollments } from "./storage/policies.js";
 
 const app = express();
 app.use(cors());
@@ -31,20 +33,101 @@ const gateway = createGatewayMiddleware({
 
 app.get("/health", (_req, res) => res.json({ ok: true, service: "mascot-agent" }));
 
+// --- Policy mode registry (off-chain — see storage/policy-modes.ts) ---
+app.post("/policy-mode", async (req, res) => {
+  try {
+    const { policyId, mode } = req.body as { policyId?: string; mode?: ClaimMode };
+    if (!policyId || (mode !== "verified" && mode !== "area")) {
+      return res.status(400).json({ ok: false, reason: "Need policyId and mode ('verified' | 'area')" });
+    }
+    await setPolicyMode(policyId, mode);
+    res.json({ ok: true });
+  } catch (e: any) {
+    res.status(500).json({ ok: false, reason: e.message });
+  }
+});
+
+app.get("/policy-mode/:policyId", async (req, res) => {
+  try {
+    const mode = await getPolicyMode(req.params.policyId);
+    res.json({ ok: true, mode });
+  } catch (e: any) {
+    res.status(500).json({ ok: false, reason: e.message });
+  }
+});
+
+// --- Provider-created-policies + enrollment registry (off-chain — see
+// storage/policies.ts for why: PolicyRegistry.sol has no list-by-insurer
+// getter, and event-log scanning was tested against the live RPC and found
+// too unreliable to build on in the time available). ---
+app.post("/policies", async (req, res) => {
+  try {
+    const { policyId, insurer, name, region, peril, idType, orgType, mode } = req.body as {
+      policyId?: string; insurer?: string; name?: string; region?: string;
+      peril?: string; idType?: string; orgType?: string; mode?: ClaimMode;
+    };
+    if (!policyId || !insurer || !name || !region || !peril || !idType || !orgType || !mode) {
+      return res.status(400).json({ ok: false, reason: "Missing required fields" });
+    }
+    await recordPolicy({ policyId, insurer, name, region, peril, idType, orgType, mode });
+    res.json({ ok: true });
+  } catch (e: any) {
+    res.status(500).json({ ok: false, reason: e.message });
+  }
+});
+
+app.get("/policies/:insurer", async (req, res) => {
+  try {
+    const policies = await listPoliciesByInsurer(req.params.insurer);
+    res.json({ ok: true, policies });
+  } catch (e: any) {
+    res.status(500).json({ ok: false, reason: e.message });
+  }
+});
+
+app.post("/enrollments", async (req, res) => {
+  try {
+    const { policyId, rows } = req.body as { policyId?: string; rows?: { identifierHash: string; cap: string }[] };
+    if (!policyId || !Array.isArray(rows) || rows.length === 0) {
+      return res.status(400).json({ ok: false, reason: "Need policyId and a non-empty rows array" });
+    }
+    const enrolledAt = new Date().toISOString();
+    await recordEnrollment(policyId, rows.map((r) => ({ ...r, enrolledAt })));
+    res.json({ ok: true });
+  } catch (e: any) {
+    res.status(500).json({ ok: false, reason: e.message });
+  }
+});
+
+app.get("/enrollments/:policyId", async (req, res) => {
+  try {
+    const rows = await listEnrollments(req.params.policyId);
+    res.json({ ok: true, rows });
+  } catch (e: any) {
+    res.status(500).json({ ok: false, reason: e.message });
+  }
+});
+
 // --- Claim submission: the full pipeline ---
-// Body: { policyId, identifier, peril, lat, lng, claimer, imageBase64, imageMime }
+// Body: { policyId, identifier, peril, lat, lng, claimer, imageBase64?, imageMime? }
+// imageBase64 is required for verified-mode policies only; area mode has no photo.
 app.post("/claim", async (req, res) => {
   try {
     const { policyId, identifier, peril, lat, lng, claimer, imageBase64, imageMime } = req.body;
-    if (!policyId || !identifier || !peril || lat == null || lng == null || !claimer || !imageBase64) {
+    if (!policyId || !identifier || !peril || lat == null || lng == null || !claimer) {
       return res.status(400).json({ ok: false, reason: "Missing required fields" });
+    }
+    const mode = await getPolicyMode(policyId);
+    if (mode === "verified" && !imageBase64) {
+      return res.status(400).json({ ok: false, reason: "This policy requires a damage photo" });
     }
     const outcome = await runClaim({
       policyId, identifier, peril,
       coords: { lat: Number(lat), lng: Number(lng) },
       claimer,
-      imageBytes: Buffer.from(imageBase64, "base64"),
+      imageBytes: imageBase64 ? Buffer.from(imageBase64, "base64") : undefined,
       imageMime: imageMime ?? "image/jpeg",
+      mode,
     });
     res.json(outcome);
   } catch (e: any) {

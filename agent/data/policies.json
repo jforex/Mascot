@@ -1,0 +1,53 @@
+{
+  "policies": [
+    {
+      "policyId": "0xe045a13c3ad074ee7231ad8e6450c6aec846be49c292251c532bcdefac1c1222",
+      "insurer": "0x635d2aae27c436270399a44b5b03a8d4a5183988",
+      "name": "Test Policy",
+      "region": "Global",
+      "peril": "weather,flood,earthquake,wildfire",
+      "idType": "national_id",
+      "orgType": "NGO",
+      "mode": "verified",
+      "createdAt": "2026-08-01T00:00:00.000Z"
+    },
+    {
+      "policyId": "0xe31d215755643479405472601265dc58f992d1a0d8c117577838501c0591c6cb",
+      "insurer": "0x635d2aae27c436270399a44b5b03a8d4a5183988",
+      "name": "Area Test Policy",
+      "region": "Global",
+      "peril": "earthquake",
+      "idType": "national_id",
+      "orgType": "NGO",
+      "mode": "area",
+      "createdAt": "2026-08-03T00:00:00.000Z"
+    },
+    {
+      "policyId": "0xad4e1b0d2500de079ba0dfebf6c45716afa193991373342c447a31c26ac3d134",
+      "insurer": "0x93831099edd1e27592c74764faf9dde6d98262d2",
+      "name": "Delta-Flooding ",
+      "region": "Asaba, Nigeria",
+      "peril": "weather",
+      "idType": "national_id",
+      "orgType": "NGO",
+      "mode": "area",
+      "createdAt": "2026-08-03T13:30:54.395Z"
+    }
+  ],
+  "enrollments": {
+    "0xe045a13c3ad074ee7231ad8e6450c6aec846be49c292251c532bcdefac1c1222": [
+      {
+        "identifierHash": "0x5f5c109012ba69a79139e5973cb746b684ce909b0e2d5dc053e3279b750e2d01",
+        "cap": "20",
+        "enrolledAt": "2026-08-01T00:00:00.000Z"
+      }
+    ],
+    "0xe31d215755643479405472601265dc58f992d1a0d8c117577838501c0591c6cb": [
+      {
+        "identifierHash": "0xda4ce465245495bbeee50af433c63bbab3b60e672848c3af8264ff91691cabb3",
+        "cap": "5",
+        "enrolledAt": "2026-08-03T00:00:00.000Z"
+      }
+    ]
+  }
+}

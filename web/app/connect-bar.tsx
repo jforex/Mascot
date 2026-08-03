@@ -1,6 +1,7 @@
 "use client";
 
-import { useAccount, useConnect, useDisconnect, useChainId, useSwitchChain } from "wagmi";
+import { useEffect, useRef } from "react";
+import { useAccount, useConnect, useDisconnect, useSwitchChain } from "wagmi";
 import { arcTestnet } from "@/lib/wagmi";
 import Link from "next/link";
 import { useRole } from "./role-context";
@@ -15,6 +16,7 @@ const NAV_BY_ROLE = {
   provider: [
     { href: "/dashboard", label: "Dashboard" },
     { href: "/policy", label: "New policy" },
+    { href: "/policies", label: "My policies" },
     { href: "/enroll", label: "Enroll" },
     { href: "/vault", label: "Vault" },
   ],
@@ -22,13 +24,36 @@ const NAV_BY_ROLE = {
 } as const;
 
 export function ConnectBar() {
-  const { address, isConnected } = useAccount();
+  // chainId comes from useAccount(), NOT useChainId(). wagmi's internal
+  // config.state.chainId (what useChainId reads) only updates for chains
+  // listed in `chains: [...]` in lib/wagmi.ts — since only Arc is configured,
+  // useChainId silently ignores a wallet actually sitting on any other chain
+  // and keeps reporting the last known-good value (Arc), so wrongChain would
+  // never trip. useAccount().chainId instead reads straight from the
+  // connector's own connection state, which every injected wallet updates
+  // unconditionally on its native chainChanged event — this is the one that
+  // reflects reality regardless of what's configured.
+  const { address, isConnected, chainId } = useAccount();
   const { connect, connectors } = useConnect();
   const { disconnect } = useDisconnect();
-  const chainId = useChainId();
   const { switchChain } = useSwitchChain();
   const wrongChain = isConnected && chainId !== arcTestnet.id;
   const { role, clearRole, ready } = useRole();
+
+  // connect() is passed chainId so MetaMask add+switches to Arc inline where
+  // possible, but that step isn't guaranteed to run as part of the same
+  // approval flow (observed: it can be skipped depending on timing). This
+  // effect is the backstop — the moment a wrong-chain connection is detected,
+  // it fires the same switch/add-network prompt automatically, once per
+  // connection, so a first-time MetaMask user is never left silently
+  // connected to the wrong chain waiting to notice a button.
+  const autoSwitchedFor = useRef<string | undefined>(undefined);
+  useEffect(() => {
+    if (!wrongChain || !address) return;
+    if (autoSwitchedFor.current === address) return;
+    autoSwitchedFor.current = address;
+    switchChain({ chainId: arcTestnet.id });
+  }, [wrongChain, address, switchChain]);
 
   // Render no tabs until the stored role is known, so we never briefly show the
   // wrong set on first paint.
@@ -67,7 +92,7 @@ export function ConnectBar() {
             </button>
           ) : (
             <button className="btn text-sm !py-2"
-              onClick={() => connect({ connector: connectors[0] })}>
+              onClick={() => connect({ connector: connectors[0], chainId: arcTestnet.id })}>
               Connect wallet
             </button>
           )}
