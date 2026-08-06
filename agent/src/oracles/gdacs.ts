@@ -43,6 +43,7 @@ export async function checkGDACS(coords: Coords, peril: Peril): Promise<OracleHi
       detail: `${p.eventname ?? p.htmldescription ?? p.eventtype} (alert: ${p.alertlevel})`,
       distanceKm: Math.round(best.dist),
       eventDate: p.fromdate,
+      eventId: p.eventid != null ? String(p.eventid) : undefined, // GDACS numeric eventid, e.g. 1001297
     };
   } catch (e: any) {
     return { source: "GDACS", peril, matched: false, detail: `error: ${e.message}` };

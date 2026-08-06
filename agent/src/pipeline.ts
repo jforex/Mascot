@@ -11,10 +11,11 @@
 //    Payout is the claimer's full remaining cap, paid flat.
 import { parseUnits } from "viem";
 import { verifyPeril } from "./oracles/verify.js";
-import { Peril, Coords } from "./oracles/types.js";
+import { Peril, Coords, MatchedEvent, FILING_WINDOW_DAYS } from "./oracles/types.js";
 import { scoreDamage, PAYOUT_THRESHOLD } from "./vision/score.js";
 import { uploadImage } from "./storage/ipfs.js";
 import { ClaimMode } from "./storage/policy-modes.js";
+import { recordClaimEvent } from "./storage/claim-events.js";
 import {
   hashIdentifier, isEnrolled, capOf, isImageUsed,
   anchorClaim, payClaim, makeClaimRef,
@@ -39,6 +40,7 @@ export interface ClaimOutcome {
   reason?: string;
   mode?: ClaimMode;
   verification?: any;
+  matchedEvent?: MatchedEvent | null; // the specific event this claim anchors to
   damage?: any;
   cid?: string;
   imageHash?: string;
@@ -72,6 +74,25 @@ export async function runClaim(input: ClaimInput): Promise<ClaimOutcome> {
     return { ok: false, stage: "peril", reason: "No active disaster verified at location", verification, mode: input.mode };
   }
 
+  // 2b. Anchor to a specific event, not just "something recent nearby". When a
+  // source gave us a real event id+date, the claim must fall within
+  // FILING_WINDOW_DAYS of THAT event's own date — closes the gap where
+  // unrelated pre-existing damage rides along on a real-but-unrelated nearby
+  // disaster. When nothing has a discrete event identity (Open-Meteo-only
+  // matches on flood/weather), fall back to the unchanged consensus check
+  // above — Open-Meteo is a live signal, not a dated catalogue, so there's no
+  // specific date to hold it to.
+  if (verification.matchedEvent && !verification.withinFilingWindow) {
+    return {
+      ok: false,
+      stage: "peril",
+      reason: `Matched event (${verification.matchedEvent.source} #${verification.matchedEvent.eventId}, ${verification.matchedEvent.eventDate}) is outside the ${FILING_WINDOW_DAYS}-day filing window`,
+      verification,
+      matchedEvent: verification.matchedEvent,
+      mode: input.mode,
+    };
+  }
+
   if (input.mode === "area") {
     // Area mode: no photo, no damage score, no anchor — peril + enrollment
     // is the whole bar. Pay the claimer's full remaining cap in one shot.
@@ -80,11 +101,18 @@ export async function runClaim(input: ClaimInput): Promise<ClaimOutcome> {
       policyId: input.policyId, identifierHash: idHash, claimer: input.claimer,
       amount: cap, perClaimerCap: cap, claimRef,
     });
+    if (verification.matchedEvent) {
+      await recordClaimEvent({
+        claimRef, policyId: input.policyId, identifierHash: idHash,
+        matchedEvent: verification.matchedEvent,
+      });
+    }
     return {
       ok: true,
       stage: "paid",
       mode: "area",
       verification,
+      matchedEvent: verification.matchedEvent,
       payout: (Number(cap) / 10 ** USDC_DECIMALS).toString(),
       payoutTx,
     };
@@ -123,11 +151,19 @@ export async function runClaim(input: ClaimInput): Promise<ClaimOutcome> {
     amount: payout, perClaimerCap: cap, claimRef,
   });
 
+  if (verification.matchedEvent) {
+    await recordClaimEvent({
+      claimRef, policyId: input.policyId, identifierHash: idHash,
+      matchedEvent: verification.matchedEvent,
+    });
+  }
+
   return {
     ok: true,
     stage: "paid",
     mode: "verified",
     verification,
+    matchedEvent: verification.matchedEvent,
     damage,
     cid: stored.cid,
     imageHash: stored.imageHash,

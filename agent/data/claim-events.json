@@ -1,0 +1,20 @@
+{
+  "0xb6cdd41d1198673825f66b7cd7298d22e3b086d44bb0edb9925188a29cc9ae6b": {
+    "source": "USGS",
+    "eventId": "us6000ti8i",
+    "eventDate": "2026-08-05T07:43:27.317Z",
+    "claimRef": "0xb6cdd41d1198673825f66b7cd7298d22e3b086d44bb0edb9925188a29cc9ae6b",
+    "policyId": "0xe31d215755643479405472601265dc58f992d1a0d8c117577838501c0591c6cb",
+    "identifierHash": "0x136ada318e0a0769090c1fd9ed078a1ab658812010a09020ab837729fcff2d30",
+    "recordedAt": "2026-08-05T13:46:19.131Z"
+  },
+  "0xcc3c9ae3f1a5413cd182b6b61b30b4438be5e2a7ed28b82d6c8b6e5678780185": {
+    "source": "USGS",
+    "eventId": "us7000t2w3",
+    "eventDate": "2026-07-23T22:58:36.362Z",
+    "claimRef": "0xcc3c9ae3f1a5413cd182b6b61b30b4438be5e2a7ed28b82d6c8b6e5678780185",
+    "policyId": "0xe045a13c3ad074ee7231ad8e6450c6aec846be49c292251c532bcdefac1c1222",
+    "identifierHash": "0x82afda141193f6d611e4ceff5f77229afb675e7e9b734203606e1dedbd21dbed",
+    "recordedAt": "2026-08-05T18:59:33.943Z"
+  }
+}

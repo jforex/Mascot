@@ -7,6 +7,7 @@ import { runClaim } from "./pipeline.js";
 import { verifyPeril } from "./oracles/verify.js";
 import { getPolicyMode, setPolicyMode, type ClaimMode } from "./storage/policy-modes.js";
 import { recordPolicy, listPoliciesByInsurer, recordEnrollment, listEnrollments } from "./storage/policies.js";
+import { getClaimEvent } from "./storage/claim-events.js";
 
 const app = express();
 app.use(cors());
@@ -103,6 +104,18 @@ app.get("/enrollments/:policyId", async (req, res) => {
   try {
     const rows = await listEnrollments(req.params.policyId);
     res.json({ ok: true, rows });
+  } catch (e: any) {
+    res.status(500).json({ ok: false, reason: e.message });
+  }
+});
+
+// --- Which specific event justified a given paid claim (off-chain — see
+// storage/claim-events.ts for why ClaimAnchor.sol isn't touched). ---
+app.get("/claim-events/:claimRef", async (req, res) => {
+  try {
+    const record = await getClaimEvent(req.params.claimRef);
+    if (!record) return res.status(404).json({ ok: false, reason: "No matched-event record for this claimRef" });
+    res.json({ ok: true, record });
   } catch (e: any) {
     res.status(500).json({ ok: false, reason: e.message });
   }

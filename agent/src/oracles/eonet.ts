@@ -45,6 +45,7 @@ export async function checkEONET(coords: Coords, peril: Peril): Promise<OracleHi
       detail: best.f.properties?.title ?? "active event",
       distanceKm: Math.round(best.dist),
       eventDate: best.f.properties?.date,
+      eventId: best.f.properties?.id, // EONET event id, e.g. "EONET_22101" — lives in properties, not the geojson feature id
     };
   } catch (e: any) {
     return { source: "EONET", peril, matched: false, detail: `error: ${e.message}` };

@@ -300,7 +300,14 @@ export default function ClaimPortal() {
                     <p>Evidence: <span className="mono">{outcome.imageHash?.slice(0, 14)}…</span></p>
                   </>
                 )}
-                <p>Verified by: {outcome.verification?.confirmedBy?.join(", ")}</p>
+                {outcome.matchedEvent ? (
+                  <p>
+                    Matched event: <span className="mono">{outcome.matchedEvent.source} #{outcome.matchedEvent.eventId}</span>
+                    {" "}({new Date(outcome.matchedEvent.eventDate).toLocaleDateString()})
+                  </p>
+                ) : (
+                  <p>Verified by: {outcome.verification?.confirmedBy?.join(", ") || "—"} (live signal, no discrete event id)</p>
+                )}
                 <p>Payout tx: <span className="mono">{outcome.payoutTx?.slice(0, 14)}…</span></p>
               </div>
 
@@ -340,6 +347,12 @@ export default function ClaimPortal() {
               <h2 className="font-display font-bold text-2xl text-alert mb-2">Claim not approved</h2>
               <p className="text-mute">Stage: {outcome.stage}</p>
               <p className="text-ink mt-1">{outcome.reason}</p>
+              {outcome.matchedEvent && (
+                <p className="text-sm text-mute mt-3">
+                  Nearest matching event: <span className="mono">{outcome.matchedEvent.source} #{outcome.matchedEvent.eventId}</span>
+                  {" "}({new Date(outcome.matchedEvent.eventDate).toLocaleDateString()})
+                </p>
+              )}
             </>
           )}
         </div>

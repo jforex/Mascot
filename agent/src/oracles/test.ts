@@ -13,6 +13,11 @@ for (const c of cases) {
   console.log(`\n=== ${c.name} [${c.peril}] ===`);
   console.log(`verified: ${r.verified}  confirmedBy: [${r.confirmedBy.join(", ")}]`);
   for (const h of r.hits) {
-    console.log(`  ${h.source.padEnd(10)} matched=${h.matched}  ${h.detail}${h.distanceKm != null ? ` (${h.distanceKm}km)` : ""}`);
+    console.log(`  ${h.source.padEnd(10)} matched=${h.matched}  ${h.detail}${h.distanceKm != null ? ` (${h.distanceKm}km)` : ""}${h.eventId ? ` [id=${h.eventId}]` : ""}`);
+  }
+  if (r.matchedEvent) {
+    console.log(`  -> anchors to: ${r.matchedEvent.source} #${r.matchedEvent.eventId} (${r.matchedEvent.eventDate}), withinFilingWindow=${r.withinFilingWindow}`);
+  } else {
+    console.log(`  -> no anchorable event (matchedEvent: null)`);
   }
 }

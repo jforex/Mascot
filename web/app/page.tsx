@@ -44,7 +44,7 @@ function Hero() {
           </h1>
           <p className="rise-3 mt-8 text-lg text-mute max-w-md leading-relaxed">
             Mascot verifies a disaster, scores the damage from a photo, and
-            releases a capped USDC payout — before the wait itself becomes
+            releases a capped USDC payout before the wait itself becomes
             the disaster.
           </p>
           <div className="rise-4 mt-9 flex items-center gap-4 flex-wrap">
@@ -149,10 +149,12 @@ function EntryFork({ setRole }: { setRole: (r: "provider" | "claimer") => void }
             <Arrow />
           </div>
           <h3 className="font-display font-bold text-ink text-3xl mb-2">I'm a provider</h3>
-          <p className="text-[15px] text-mute leading-relaxed">
-            NGOs, relief funds, government agencies, insurers, DAOs. Fund a vault,
-            create policies, enroll the people you cover, earn yield on idle reserve.
-          </p>
+         <p className="text-[15px] text-mute leading-relaxed">
+           NGOs, relief funds, government agencies, insurers, DAOs. Already know who
+          you serve? Enroll them once, Mascot verifies the disaster and pays them,
+          provably and fast.
+         </p>
+
           <p className="mt-4 text-sm font-semibold text-act">Connect wallet →</p>
         </Link>
 
@@ -165,7 +167,7 @@ function EntryFork({ setRole }: { setRole: (r: "provider" | "claimer") => void }
           <h3 className="font-display font-bold text-ink text-3xl mb-2">I'm a claimer</h3>
           <p className="text-[15px] text-mute leading-relaxed">
             File a claim with your ID and a photo of the damage. If the event is
-            verified, a triage payout reaches you in minutes — no crypto wallet needed.
+            verified, a triage payout reaches you in minutes. No crypto wallet needed.
           </p>
           <p className="mt-4 text-sm font-semibold text-alert">File a claim →</p>
         </Link>
@@ -185,7 +187,7 @@ function Proof() {
         {[
           ["Self-custody vaults", "Each provider funds and controls their own vault. The agent operates within on-chain limits and can be revoked anytime.", "healthy"],
           ["Yield on idle reserve", "Deploy spare USDC into Circle USYC. Rules rebalance liquidity and yield as payouts draw the vault down.", "act"],
-          ["Fraud-resistant", "Photos and identities are anchored as hashes — reuse-proof, and only enrolled claimers can draw.", "alert"],
+          ["Fraud-resistant", "Every claim is matched to a specific verified disaster event, not just a category. Photos and identities are anchored as hashes, reuse-proof, and only enrolled claimers can draw.", "alert"],
         ].map(([t, d, accent], i) => (
           <div key={t} className={`card rise-${Math.min(i + 2, 6)} p-6 border-t-2`}
             style={{ borderTopColor: `var(--${accent})` }}>

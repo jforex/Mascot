@@ -36,6 +36,7 @@ export async function checkUSGS(coords: Coords): Promise<OracleHit> {
       distanceKm: Math.round(dist),
       magnitude: mag,
       eventDate: new Date(top.properties.time).toISOString(),
+      eventId: top.id, // USGS GeoJSON feature id, e.g. "us7000t37a"
     };
   } catch (e: any) {
     return { source: "USGS", peril: "earthquake", matched: false, detail: `error: ${e.message}` };
