@@ -3,6 +3,7 @@
 import { useState } from "react";
 import { useAccount, useWriteContract } from "wagmi";
 import { parseUnits } from "viem";
+import { LegacyProviderBanner } from "../legacy-provider-banner";
 import { CONTRACTS, vaultAbi, erc20Abi, USDC_DECIMALS } from "@/lib/contracts";
 
 export default function VaultPage() {
@@ -10,6 +11,7 @@ export default function VaultPage() {
   const { writeContract, isPending } = useWriteContract();
 
   const [amount, setAmount] = useState("");
+  const [withdrawAmount, setWithdrawAmount] = useState("");
   const [deployAbove, setDeployAbove] = useState("");
   const [deployPct, setDeployPct] = useState("");
   const [redeemBelow, setRedeemBelow] = useState("");
@@ -29,6 +31,13 @@ export default function VaultPage() {
       args: [parseUnits(amount, USDC_DECIMALS)],
     });
   }
+  function withdraw() {
+    if (!withdrawAmount) return;
+    writeContract({
+      address: CONTRACTS.vault, abi: vaultAbi, functionName: "withdraw",
+      args: [parseUnits(withdrawAmount, USDC_DECIMALS)],
+    });
+  }
   function saveRules() {
     writeContract({
       address: CONTRACTS.vault, abi: vaultAbi, functionName: "setRules",
@@ -43,6 +52,8 @@ export default function VaultPage() {
 
   return (
     <div className="py-6 max-w-2xl space-y-8">
+      <LegacyProviderBanner />
+
       <div>
         <p className="eyebrow mb-2">Step 3</p>
         <h1 className="font-display text-3xl font-bold text-soft">Fund vault & set rules</h1>
@@ -63,6 +74,19 @@ export default function VaultPage() {
         <p className="text-xs text-mute">
           Approve lets the vault pull your USDC; deposit moves it in. You can withdraw
           any time — the vault is yours.
+        </p>
+      </div>
+
+      <div className="card p-6 space-y-4">
+        <p className="eyebrow">Withdraw</p>
+        <input className="field mono" value={withdrawAmount} onChange={(e) => setWithdrawAmount(e.target.value)}
+          placeholder="USDC amount" />
+        <button className="btn w-full" disabled={!isConnected || isPending || !withdrawAmount} onClick={withdraw}>
+          {isPending ? "Confirm in wallet…" : "Withdraw"}
+        </button>
+        <p className="text-xs text-mute">
+          Pulls USDC straight back to your wallet — no approval step needed, since
+          it's leaving the vault, not entering it.
         </p>
       </div>
 

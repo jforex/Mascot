@@ -3,6 +3,7 @@
 import { useState } from "react";
 import { useAccount, useWriteContract } from "wagmi";
 import Link from "next/link";
+import { LegacyProviderBanner } from "../legacy-provider-banner";
 import { CONTRACTS, policyRegistryAbi } from "@/lib/contracts";
 import { makePolicyId, hashIdentifierType } from "@/lib/hash";
 
@@ -79,6 +80,8 @@ export default function NewPolicy() {
 
   return (
     <div className="py-6 max-w-2xl">
+      <LegacyProviderBanner />
+
       <p className="eyebrow mb-2 rise">Step 1</p>
       <h1 className="rise font-display text-4xl font-bold text-ink mb-6">Create a policy</h1>
 

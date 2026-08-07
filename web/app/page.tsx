@@ -142,7 +142,7 @@ function EntryFork({ setRole }: { setRole: (r: "provider" | "claimer") => void }
       </h2>
 
       <div className="mt-12 grid md:grid-cols-2 gap-6">
-        <Link href="/dashboard" onClick={() => setRole("provider")}
+        <Link href="/provider" onClick={() => setRole("provider")}
           className="card rise-3 p-8 group hover:border-act transition-colors">
           <div className="flex items-center justify-between mb-4">
             <span className="eyebrow">Fund & cover</span>
@@ -150,12 +150,12 @@ function EntryFork({ setRole }: { setRole: (r: "provider" | "claimer") => void }
           </div>
           <h3 className="font-display font-bold text-ink text-3xl mb-2">I'm a provider</h3>
          <p className="text-[15px] text-mute leading-relaxed">
-           NGOs, relief funds, government agencies, insurers, DAOs. Already know who
-          you serve? Enroll them once, Mascot verifies the disaster and pays them,
-          provably and fast.
+           NGOs, relief funds, government agencies, insurers, DAOs. Sign in with just
+           your email — Circle creates a secure wallet for you, no MetaMask needed —
+           then deploy and own your vault directly through it.
          </p>
 
-          <p className="mt-4 text-sm font-semibold text-act">Connect wallet →</p>
+          <p className="mt-4 text-sm font-semibold text-act">Get started with email →</p>
         </Link>
 
         <Link href="/claim" onClick={() => setRole("claimer")}

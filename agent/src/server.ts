@@ -8,6 +8,14 @@ import { verifyPeril } from "./oracles/verify.js";
 import { getPolicyMode, setPolicyMode, type ClaimMode } from "./storage/policy-modes.js";
 import { recordPolicy, listPoliciesByInsurer, recordEnrollment, listEnrollments } from "./storage/policies.js";
 import { getClaimEvent } from "./storage/claim-events.js";
+import { getVaultForProvider, recordProviderVault } from "./storage/providers.js";
+import { deployVaultForProvider } from "./chain/deploy-vault.js";
+import { isAddress, createPublicClient, http } from "viem";
+
+const readClient = createPublicClient({ transport: http("https://rpc.testnet.arc.network") });
+const vaultBalanceAbi = [
+  { type: "function", name: "usdcBalance", stateMutability: "view", inputs: [], outputs: [{ type: "uint256" }] },
+] as const;
 
 const app = express();
 app.use(cors());
@@ -33,6 +41,11 @@ const gateway = createGatewayMiddleware({
 });
 
 app.get("/health", (_req, res) => res.json({ ok: true, service: "mascot-agent" }));
+
+// The address a provider must authorize via vault.setAgent(...) so the agent
+// can call payClaim on their vault. Exposed so the provider UI doesn't have
+// to hardcode/duplicate this.
+app.get("/agent-address", (_req, res) => res.json({ ok: true, address: sellerAddress }));
 
 // --- Policy mode registry (off-chain — see storage/policy-modes.ts) ---
 app.post("/policy-mode", async (req, res) => {
@@ -116,6 +129,60 @@ app.get("/claim-events/:claimRef", async (req, res) => {
     const record = await getClaimEvent(req.params.claimRef);
     if (!record) return res.status(404).json({ ok: false, reason: "No matched-event record for this claimRef" });
     res.json({ ok: true, record });
+  } catch (e: any) {
+    res.status(500).json({ ok: false, reason: e.message });
+  }
+});
+
+// --- Provider vaults (self-serve, Circle-native — see storage/providers.ts
+// and chain/deploy-vault.ts). Each provider gets their own MascotVault,
+// deployed on demand and owned by their own Circle (UCW) wallet, not the
+// agent's. The agent's DCW only pays gas for the deploy transaction. ---
+app.get("/provider/:address", async (req, res) => {
+  try {
+    if (!isAddress(req.params.address)) {
+      return res.status(400).json({ ok: false, reason: "Not a valid address" });
+    }
+    const record = await getVaultForProvider(req.params.address);
+    res.json({ ok: true, record });
+  } catch (e: any) {
+    res.status(500).json({ ok: false, reason: e.message });
+  }
+});
+
+app.post("/provider/create-vault", async (req, res) => {
+  try {
+    const { providerAddress } = req.body as { providerAddress?: string };
+    if (!providerAddress || !isAddress(providerAddress)) {
+      return res.status(400).json({ ok: false, reason: "providerAddress is required and must be a valid address" });
+    }
+    // Idempotent: if this provider already has a vault, hand back the
+    // existing one instead of deploying (and orphaning) a second one.
+    const existing = await getVaultForProvider(providerAddress);
+    if (existing) return res.json({ ok: true, record: existing, alreadyExisted: true });
+
+    const vaultAddress = await deployVaultForProvider(providerAddress);
+    const record = await recordProviderVault(providerAddress, vaultAddress);
+    res.json({ ok: true, record, alreadyExisted: false });
+  } catch (e: any) {
+    res.status(500).json({ ok: false, reason: e.message });
+  }
+});
+
+// Public read of any deployed vault's USDC reserve — used by the provider
+// vault-management page, which (unlike the old hardcoded-vault page) doesn't
+// know its vault address until it looks up the provider's own record.
+app.get("/provider/vault-balance/:vaultAddress", async (req, res) => {
+  try {
+    if (!isAddress(req.params.vaultAddress)) {
+      return res.status(400).json({ ok: false, reason: "Not a valid address" });
+    }
+    const balance = await readClient.readContract({
+      address: req.params.vaultAddress as `0x${string}`,
+      abi: vaultBalanceAbi,
+      functionName: "usdcBalance",
+    });
+    res.json({ ok: true, balance: balance.toString() });
   } catch (e: any) {
     res.status(500).json({ ok: false, reason: e.message });
   }

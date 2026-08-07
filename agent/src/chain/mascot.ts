@@ -6,7 +6,6 @@ import { execContract } from "./circle.js";
 const RPC = "https://arc-testnet.drpc.org";
 const REGISTRY = process.env.POLICY_REGISTRY_ADDRESS!;
 const ANCHOR = process.env.CLAIM_ANCHOR_ADDRESS!;
-const VAULT = process.env.VAULT_ADDRESS!;
 
 const arcTestnet = {
   id: 5042002,
@@ -30,6 +29,14 @@ const registryReadAbi = [
   { type: "function", name: "capOf", stateMutability: "view",
     inputs: [{ name: "policyId", type: "bytes32" }, { name: "identifierHash", type: "bytes32" }],
     outputs: [{ name: "", type: "uint256" }] },
+  { type: "function", name: "policies", stateMutability: "view",
+    inputs: [{ name: "", type: "bytes32" }],
+    outputs: [
+      { name: "insurer", type: "address" }, { name: "vault", type: "address" },
+      { name: "name", type: "string" }, { name: "peril", type: "string" },
+      { name: "region", type: "string" }, { name: "identifierTypeHash", type: "bytes32" },
+      { name: "active", type: "bool" },
+    ] },
 ] as const;
 
 const anchorReadAbi = [
@@ -44,6 +51,20 @@ export async function isEnrolled(policyId: `0x${string}`, idHash: `0x${string}`)
 
 export async function capOf(policyId: `0x${string}`, idHash: `0x${string}`): Promise<bigint> {
   return (await pub.readContract({ address: REGISTRY as any, abi: registryReadAbi, functionName: "capOf", args: [policyId, idHash] })) as bigint;
+}
+
+// Each policy points at the specific vault it was created against — providers
+// created via the self-serve /provider flow each deploy their own MascotVault,
+// so payouts must be sent through that policy's vault, not a single global one.
+export async function getPolicyVault(policyId: `0x${string}`): Promise<`0x${string}`> {
+  const policy = (await pub.readContract({
+    address: REGISTRY as any, abi: registryReadAbi, functionName: "policies", args: [policyId],
+  })) as readonly [string, string, string, string, string, string, boolean];
+  const vault = policy[1] as `0x${string}`;
+  if (!vault || vault === "0x0000000000000000000000000000000000000000") {
+    throw new Error(`No vault found for policy ${policyId}`);
+  }
+  return vault;
 }
 
 export async function isImageUsed(imageHash: `0x${string}`): Promise<boolean> {
@@ -65,11 +86,11 @@ export async function anchorClaim(args: {
 }
 
 export async function payClaim(args: {
-  policyId: `0x${string}`; identifierHash: `0x${string}`; claimer: `0x${string}`;
+  vault: `0x${string}`; policyId: `0x${string}`; identifierHash: `0x${string}`; claimer: `0x${string}`;
   amount: bigint; perClaimerCap: bigint; claimRef: `0x${string}`;
 }): Promise<string> {
   return execContract(
-    VAULT,
+    args.vault,
     "payClaim(bytes32,bytes32,address,uint256,uint256,bytes32)",
     [args.policyId, args.identifierHash, args.claimer, args.amount.toString(), args.perClaimerCap.toString(), args.claimRef],
     "payClaim",

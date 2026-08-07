@@ -18,7 +18,7 @@ import { ClaimMode } from "./storage/policy-modes.js";
 import { recordClaimEvent } from "./storage/claim-events.js";
 import {
   hashIdentifier, isEnrolled, capOf, isImageUsed,
-  anchorClaim, payClaim, makeClaimRef,
+  anchorClaim, payClaim, makeClaimRef, getPolicyVault,
 } from "./chain/mascot.js";
 
 const USDC_DECIMALS = 6;
@@ -67,6 +67,7 @@ export async function runClaim(input: ClaimInput): Promise<ClaimOutcome> {
   if (cap === 0n) {
     return { ok: false, stage: "identity", reason: "No coverage cap for this claimer", mode: input.mode };
   }
+  const vault = await getPolicyVault(input.policyId);
 
   // 2. Peril — real multi-oracle verification. Same for both modes.
   const verification = await verifyPeril(input.peril, input.coords);
@@ -98,7 +99,7 @@ export async function runClaim(input: ClaimInput): Promise<ClaimOutcome> {
     // is the whole bar. Pay the claimer's full remaining cap in one shot.
     const claimRef = makeClaimRef(input.policyId, idHash, "0x" + "0".repeat(64));
     const payoutTx = await payClaim({
-      policyId: input.policyId, identifierHash: idHash, claimer: input.claimer,
+      vault, policyId: input.policyId, identifierHash: idHash, claimer: input.claimer,
       amount: cap, perClaimerCap: cap, claimRef,
     });
     if (verification.matchedEvent) {
@@ -147,7 +148,7 @@ export async function runClaim(input: ClaimInput): Promise<ClaimOutcome> {
 
   // 6. Pay the capped triage payout from the vault.
   const payoutTx = await payClaim({
-    policyId: input.policyId, identifierHash: idHash, claimer: input.claimer,
+    vault, policyId: input.policyId, identifierHash: idHash, claimer: input.claimer,
     amount: payout, perClaimerCap: cap, claimRef,
   });
 

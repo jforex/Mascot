@@ -3,6 +3,7 @@
 import { useAccount, useReadContract } from "wagmi";
 import { CONTRACTS, vaultAbi, USDC_DECIMALS } from "@/lib/contracts";
 import { VaultGauge } from "../vault-gauge";
+import { LegacyProviderBanner } from "../legacy-provider-banner";
 import Link from "next/link";
 import { formatUnits } from "viem";
 
@@ -28,6 +29,8 @@ export default function Dashboard() {
 
   return (
     <div className="py-6 space-y-8">
+      <LegacyProviderBanner />
+
       <div className="flex items-end justify-between">
         <div>
           <p className="eyebrow mb-2">Insurer console</p>

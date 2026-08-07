@@ -4,6 +4,7 @@ import { useState } from "react";
 import { useAccount, useWriteContract } from "wagmi";
 import { parseUnits } from "viem";
 import Link from "next/link";
+import { LegacyProviderBanner } from "../legacy-provider-banner";
 import { CONTRACTS, policyRegistryAbi, USDC_DECIMALS } from "@/lib/contracts";
 import { hashIdentifier, hashBatch } from "@/lib/hash";
 
@@ -77,6 +78,8 @@ export default function Enroll() {
 
   return (
     <div className="py-6 max-w-2xl">
+      <LegacyProviderBanner />
+
       <p className="eyebrow mb-2">Step 2</p>
       <h1 className="font-display text-3xl font-bold text-soft mb-6">Enroll claimers</h1>
 

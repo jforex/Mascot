@@ -2,6 +2,7 @@
 
 import { useEffect, useRef } from "react";
 import { useAccount, useConnect, useDisconnect, useSwitchChain } from "wagmi";
+import { usePathname } from "next/navigation";
 import { arcTestnet } from "@/lib/wagmi";
 import Link from "next/link";
 import { useRole } from "./role-context";
@@ -23,6 +24,16 @@ const NAV_BY_ROLE = {
   claimer: [{ href: "/claim", label: "File a claim" }],
 } as const;
 
+// /provider/* pages are Circle-native (email + PIN, no MetaMask) — they get
+// their own tab set and the wagmi connect-wallet button is hidden there,
+// since wagmi has no notion of that flow's wallet.
+const PROVIDER_CIRCLE_NAV = [
+  { href: "/provider", label: "My vault" },
+  { href: "/provider/policy", label: "New policy" },
+  { href: "/provider/enroll", label: "Enroll" },
+  { href: "/provider/vault", label: "Fund / withdraw" },
+];
+
 export function ConnectBar() {
   // chainId comes from useAccount(), NOT useChainId(). wagmi's internal
   // config.state.chainId (what useChainId reads) only updates for chains
@@ -39,6 +50,8 @@ export function ConnectBar() {
   const { switchChain } = useSwitchChain();
   const wrongChain = isConnected && chainId !== arcTestnet.id;
   const { role, clearRole, ready } = useRole();
+  const pathname = usePathname();
+  const isCircleProvider = pathname?.startsWith("/provider") ?? false;
 
   // connect() is passed chainId so MetaMask add+switches to Arc inline where
   // possible, but that step isn't guaranteed to run as part of the same
@@ -57,7 +70,7 @@ export function ConnectBar() {
 
   // Render no tabs until the stored role is known, so we never briefly show the
   // wrong set on first paint.
-  const tabs = ready && role ? NAV_BY_ROLE[role] : [];
+  const tabs = isCircleProvider ? PROVIDER_CIRCLE_NAV : ready && role ? NAV_BY_ROLE[role] : [];
 
   return (
     <header className="border-b border-line/70 bg-white/40 backdrop-blur-md sticky top-0 z-50">
@@ -80,13 +93,13 @@ export function ConnectBar() {
               Switch role
             </Link>
           )}
-          {wrongChain && (
+          {!isCircleProvider && wrongChain && (
             <button className="btn-ghost text-xs !py-2 !px-3 !border-alert text-alert"
               onClick={() => switchChain({ chainId: arcTestnet.id })}>
               Switch to Arc
             </button>
           )}
-          {isConnected ? (
+          {!isCircleProvider && (isConnected ? (
             <button className="btn-ghost text-sm !py-2" onClick={() => disconnect()}>
               <span className="mono">{short(address)}</span>
             </button>
@@ -95,7 +108,7 @@ export function ConnectBar() {
               onClick={() => connect({ connector: connectors[0], chainId: arcTestnet.id })}>
               Connect wallet
             </button>
-          )}
+          ))}
         </div>
       </div>
     </header>

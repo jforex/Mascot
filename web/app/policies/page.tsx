@@ -3,6 +3,7 @@
 import { useEffect, useState } from "react";
 import { useAccount, useReadContracts, useWriteContract } from "wagmi";
 import Link from "next/link";
+import { LegacyProviderBanner } from "../legacy-provider-banner";
 import { CONTRACTS, policyRegistryAbi, vaultAbi, USDC_DECIMALS } from "@/lib/contracts";
 import { formatUnits } from "viem";
 
@@ -67,6 +68,8 @@ export default function MyPolicies() {
 
   return (
     <div className="py-6 max-w-3xl">
+      <LegacyProviderBanner />
+
       <div className="flex items-end justify-between mb-6">
         <div>
           <p className="eyebrow mb-2 rise">Provider console</p>
