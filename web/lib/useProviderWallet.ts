@@ -78,10 +78,36 @@ export function useProviderWallet() {
     }
   }
 
+  // Polls for the transaction the challenge just created. The W3SSdk's
+  // execute() callback for CREATE_TRANSACTION challenges (what contract
+  // executions are) only ever resolves with { type, status } — no txHash is
+  // included, unlike SIGN_TRANSACTION's result shape — so the real
+  // transaction has to be looked up separately once the PIN step completes.
+  async function pollLatestTransaction(userToken: string): Promise<string | undefined> {
+    const TERMINAL_OK = new Set(["COMPLETE", "CONFIRMED", "SENT"]);
+    const TERMINAL_FAIL = new Set(["FAILED", "CANCELLED", "DENIED"]);
+    for (let i = 0; i < 20; i++) {
+      const r = await fetch("/api/provider/latest-transaction", {
+        method: "POST", headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ userToken }),
+      });
+      const data = await r.json();
+      if (data.state && TERMINAL_FAIL.has(data.state)) {
+        throw new Error(`Transaction ${data.state.toLowerCase()}`);
+      }
+      if (data.txHash && data.state && TERMINAL_OK.has(data.state)) {
+        return data.txHash;
+      }
+      await new Promise((res) => setTimeout(res, 1500));
+    }
+    throw new Error("Timed out waiting for the transaction to confirm");
+  }
+
   // Runs a contract write through the provider's own Circle wallet: request
   // a challenge server-side, then have the client SDK execute it (prompts
-  // for the PIN). Resolves with the tx hash on success, rejects on failure —
-  // callers wrap this in their own busy/status state.
+  // for the PIN), then poll for the resulting transaction. Resolves with the
+  // tx hash on success, rejects on failure — callers wrap this in their own
+  // busy/status state.
   const executeContract = useCallback((args: ExecuteContractArgs): Promise<string | undefined> => {
     return new Promise(async (resolve, reject) => {
       if (!tokenRef.current || !sdkRef.current) return reject(new Error("Not signed in"));
@@ -94,9 +120,16 @@ export function useProviderWallet() {
         const data = await r.json();
         if (data.error) return reject(new Error(data.error));
 
-        sdkRef.current.execute(data.challengeId, (err: any, result: any) => {
+        sdkRef.current.execute(data.challengeId, async (err: any, result: any) => {
           if (err) return reject(new Error(err.message));
-          resolve(result?.data?.txHash);
+          if (result?.status && result.status !== "COMPLETE") {
+            return reject(new Error(`PIN challenge ${String(result.status).toLowerCase()}`));
+          }
+          try {
+            resolve(await pollLatestTransaction(userToken));
+          } catch (e: any) {
+            reject(e);
+          }
         });
       } catch (e: any) {
         reject(e);

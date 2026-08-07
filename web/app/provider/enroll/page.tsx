@@ -22,6 +22,8 @@ export default function ProviderEnroll() {
   const [rosterSaveError, setRosterSaveError] = useState("");
   const [busy, setBusy] = useState(false);
   const [txHash, setTxHash] = useState<string | null>(null);
+  const [txError, setTxError] = useState("");
+  const [enrolledCount, setEnrolledCount] = useState(0);
 
   function onFile(e: React.ChangeEvent<HTMLInputElement>) {
     setError("");
@@ -59,6 +61,8 @@ export default function ProviderEnroll() {
 
     setBusy(true);
     setTxHash(null);
+    setTxError("");
+    setRosterSaveError("");
     try {
       const tx = await executeContract({
         contractAddress: CONTRACTS.policyRegistry,
@@ -66,8 +70,17 @@ export default function ProviderEnroll() {
         abiParameters: [policyId, identifierHashes, caps, batchHash],
       });
       setTxHash(tx ?? null);
+      setEnrolledCount(rows.length);
+    } catch (e: any) {
+      setTxError(e.message);
+      setBusy(false);
+      return;
+    }
 
-      setRosterSaveError("");
+    // Off-chain roster save (for "My Policies"/claimer lookup) is best-effort
+    // and reported separately — the on-chain enrollment above already
+    // succeeded regardless of whether this step fails.
+    try {
       const r = await fetch(`${AGENT_URL}/enrollments`, {
         method: "POST", headers: { "Content-Type": "application/json" },
         body: JSON.stringify({
@@ -77,7 +90,7 @@ export default function ProviderEnroll() {
       });
       if (!r.ok) throw new Error(await r.text());
     } catch (e: any) {
-      setRosterSaveError(`${e.message}`);
+      setRosterSaveError(e.message);
     } finally {
       setBusy(false);
     }
@@ -146,16 +159,27 @@ export default function ProviderEnroll() {
           </button>
 
           {txHash && (
-            <div className="text-sm space-y-2">
-              <p className="text-healthy">
-                Anchored · <span className="mono">{txHash.slice(0, 10)}…</span>
+            <div className="card p-4 space-y-2 border-healthy">
+              <p className="text-sm font-semibold text-healthy">
+                ✓ {enrolledCount} claimer{enrolledCount === 1 ? "" : "s"} enrolled
               </p>
-              <Link href="/provider/vault" className="text-act hover:underline font-medium block">
+              <a className="text-act hover:underline text-sm block" href={`https://testnet.arcscan.app/tx/${txHash}`}
+                target="_blank" rel="noopener noreferrer">
+                View transaction on Arcscan →
+              </a>
+              <Link href="/provider/vault" className="text-act hover:underline font-medium text-sm block">
                 Back to your vault →
               </Link>
             </div>
           )}
-          {rosterSaveError && <p className="text-sm text-alert">{rosterSaveError}</p>}
+          {txError && (
+            <p className="text-sm text-alert">Enrollment failed: {txError}</p>
+          )}
+          {rosterSaveError && (
+            <p className="text-sm text-alert">
+              Enrolled on-chain, but saving the roster for lookup failed: {rosterSaveError}
+            </p>
+          )}
         </div>
       )}
     </div>

@@ -92,6 +92,16 @@ contract MascotVault {
         emit Withdrawn(insurer, amount);
     }
 
+    /// @notice Insurer sends USDC to any address — same self-custody guarantee
+    ///         as withdraw(), just with an insurer-chosen recipient instead of
+    ///         always themselves. Still onlyInsurer; the agent has no access
+    ///         to this path.
+    function withdrawTo(address to, uint256 amount) external onlyInsurer {
+        if (to == address(0)) revert ZeroAddress();
+        require(usdc.transfer(to, amount), "transfer failed");
+        emit Withdrawn(to, amount);
+    }
+
     /// @notice Set (or replace) the agent operator.
     function setAgent(address _agent) external onlyInsurer {
         if (_agent == address(0)) revert ZeroAddress();

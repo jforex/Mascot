@@ -16,5 +16,14 @@
     "policyId": "0xe045a13c3ad074ee7231ad8e6450c6aec846be49c292251c532bcdefac1c1222",
     "identifierHash": "0x82afda141193f6d611e4ceff5f77229afb675e7e9b734203606e1dedbd21dbed",
     "recordedAt": "2026-08-05T18:59:33.943Z"
+  },
+  "0x982de2be4303151b79daba77717995b93253dd0f52aba0433c8c994e47fbb92e": {
+    "source": "USGS",
+    "eventId": "us6000tip9",
+    "eventDate": "2026-08-06T18:57:21.831Z",
+    "claimRef": "0x982de2be4303151b79daba77717995b93253dd0f52aba0433c8c994e47fbb92e",
+    "policyId": "0x1354bcaa269fafa13aa7a4ec69603590943d8173bc6d3006528fc2e564fddb8b",
+    "identifierHash": "0x20161d4fa3c1daf1c57db6f87290dd6ba46906d73cbf4353f5c397d5c84b9ac3",
+    "recordedAt": "2026-08-07T19:46:01.906Z"
   }
 }
