@@ -30,6 +30,7 @@ const NAV_BY_ROLE = {
 const PROVIDER_CIRCLE_NAV = [
   { href: "/provider", label: "My vault" },
   { href: "/provider/policy", label: "New policy" },
+  { href: "/provider/policies", label: "My policies" },
   { href: "/provider/enroll", label: "Enroll" },
   { href: "/provider/vault", label: "Fund / withdraw" },
 ];

@@ -19,6 +19,7 @@ const ROUTE_ROLES: Record<string, Exclude<Role, null>> = {
   "/provider": "provider",
   "/provider/vault": "provider",
   "/provider/policy": "provider",
+  "/provider/policies": "provider",
   "/provider/enroll": "provider",
   "/claim": "claimer",
 };

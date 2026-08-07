@@ -16,6 +16,25 @@ const readClient = createPublicClient({ transport: http("https://rpc.testnet.arc
 const vaultBalanceAbi = [
   { type: "function", name: "usdcBalance", stateMutability: "view", inputs: [], outputs: [{ type: "uint256" }] },
 ] as const;
+const vaultRemainingLimitAbi = [
+  { type: "function", name: "remainingLimit", stateMutability: "view",
+    inputs: [{ name: "policyId", type: "bytes32" }, { name: "identifierHash", type: "bytes32" }, { name: "perClaimerCap", type: "uint256" }],
+    outputs: [{ type: "uint256" }] },
+] as const;
+const POLICY_REGISTRY = process.env.POLICY_REGISTRY_ADDRESS as `0x${string}`;
+const registryAbi = [
+  { type: "function", name: "policies", stateMutability: "view",
+    inputs: [{ name: "", type: "bytes32" }],
+    outputs: [
+      { name: "insurer", type: "address" }, { name: "vault", type: "address" },
+      { name: "name", type: "string" }, { name: "peril", type: "string" },
+      { name: "region", type: "string" }, { name: "identifierTypeHash", type: "bytes32" },
+      { name: "active", type: "bool" },
+    ] },
+  { type: "function", name: "capOf", stateMutability: "view",
+    inputs: [{ name: "policyId", type: "bytes32" }, { name: "identifierHash", type: "bytes32" }],
+    outputs: [{ type: "uint256" }] },
+] as const;
 
 const app = express();
 app.use(cors());
@@ -117,6 +136,57 @@ app.get("/enrollments/:policyId", async (req, res) => {
   try {
     const rows = await listEnrollments(req.params.policyId);
     res.json({ ok: true, rows });
+  } catch (e: any) {
+    res.status(500).json({ ok: false, reason: e.message });
+  }
+});
+
+// Live on-chain active/paused status + vault address for a policy — the
+// off-chain record above only tells us *which* policies exist, not their
+// current active flag, since that can change after creation (setActive).
+// Used by the Circle-native "My Policies" page in place of wagmi's
+// useReadContracts, which that flow has no wallet connection to drive.
+app.get("/policy-status/:policyId", async (req, res) => {
+  try {
+    const policy = await readClient.readContract({
+      address: POLICY_REGISTRY,
+      abi: registryAbi,
+      functionName: "policies",
+      args: [req.params.policyId as `0x${string}`],
+    });
+    const [, vault, , , , , active] = policy as readonly [string, string, string, string, string, string, boolean];
+    res.json({ ok: true, active, vault });
+  } catch (e: any) {
+    res.status(500).json({ ok: false, reason: e.message });
+  }
+});
+
+// Live cap + remaining limit for one enrolled claimer hash on one policy.
+// Same numbers the legacy /policies page reads via wagmi's useReadContracts;
+// this is the Circle-native equivalent since that flow has no wallet client.
+app.get("/claimer-cap/:policyId/:identifierHash", async (req, res) => {
+  try {
+    const { policyId, identifierHash } = req.params;
+    const cap = await readClient.readContract({
+      address: POLICY_REGISTRY,
+      abi: registryAbi,
+      functionName: "capOf",
+      args: [policyId as `0x${string}`, identifierHash as `0x${string}`],
+    });
+    const policy = await readClient.readContract({
+      address: POLICY_REGISTRY,
+      abi: registryAbi,
+      functionName: "policies",
+      args: [policyId as `0x${string}`],
+    });
+    const [, vault] = policy as readonly [string, string, string, string, string, string, boolean];
+    const remaining = await readClient.readContract({
+      address: vault as `0x${string}`,
+      abi: vaultRemainingLimitAbi,
+      functionName: "remainingLimit",
+      args: [policyId as `0x${string}`, identifierHash as `0x${string}`, cap],
+    });
+    res.json({ ok: true, cap: cap.toString(), remaining: remaining.toString() });
   } catch (e: any) {
     res.status(500).json({ ok: false, reason: e.message });
   }
