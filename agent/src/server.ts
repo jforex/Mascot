@@ -21,6 +21,13 @@ const vaultRemainingLimitAbi = [
     inputs: [{ name: "policyId", type: "bytes32" }, { name: "identifierHash", type: "bytes32" }, { name: "perClaimerCap", type: "uint256" }],
     outputs: [{ type: "uint256" }] },
 ] as const;
+const vaultAgentAbi = [
+  { type: "function", name: "agent", stateMutability: "view", inputs: [], outputs: [{ type: "address" }] },
+] as const;
+const erc20BalanceAbi = [
+  { type: "function", name: "balanceOf", stateMutability: "view", inputs: [{ type: "address" }], outputs: [{ type: "uint256" }] },
+] as const;
+const USDC_ADDRESS = "0x3600000000000000000000000000000000000000";
 const POLICY_REGISTRY = process.env.POLICY_REGISTRY_ADDRESS as `0x${string}`;
 const registryAbi = [
   { type: "function", name: "policies", stateMutability: "view",
@@ -65,6 +72,23 @@ app.get("/health", (_req, res) => res.json({ ok: true, service: "mascot-agent" }
 // can call payClaim on their vault. Exposed so the provider UI doesn't have
 // to hardcode/duplicate this.
 app.get("/agent-address", (_req, res) => res.json({ ok: true, address: sellerAddress }));
+
+// Live USDC balance of the agent's own wallet — shown alongside its address
+// on the provider vault page so a provider can see the agent is actually
+// funded and able to pay gas for claim payouts, not just configured.
+app.get("/agent-balance", async (_req, res) => {
+  try {
+    const balance = await readClient.readContract({
+      address: USDC_ADDRESS,
+      abi: erc20BalanceAbi,
+      functionName: "balanceOf",
+      args: [sellerAddress as `0x${string}`],
+    });
+    res.json({ ok: true, balance: balance.toString() });
+  } catch (e: any) {
+    res.status(500).json({ ok: false, reason: e.message });
+  }
+});
 
 // --- Policy mode registry (off-chain — see storage/policy-modes.ts) ---
 app.post("/policy-mode", async (req, res) => {
@@ -253,6 +277,25 @@ app.get("/provider/vault-balance/:vaultAddress", async (req, res) => {
       functionName: "usdcBalance",
     });
     res.json({ ok: true, balance: balance.toString() });
+  } catch (e: any) {
+    res.status(500).json({ ok: false, reason: e.message });
+  }
+});
+
+// The vault's currently-authorized agent address (public `agent` state var,
+// auto-generated getter) — used by the provider vault page to show a live
+// "Authorized" / "Not authorized" status instead of a context-free button.
+app.get("/provider/vault-agent/:vaultAddress", async (req, res) => {
+  try {
+    if (!isAddress(req.params.vaultAddress)) {
+      return res.status(400).json({ ok: false, reason: "Not a valid address" });
+    }
+    const agent = await readClient.readContract({
+      address: req.params.vaultAddress as `0x${string}`,
+      abi: vaultAgentAbi,
+      functionName: "agent",
+    });
+    res.json({ ok: true, agent });
   } catch (e: any) {
     res.status(500).json({ ok: false, reason: e.message });
   }
