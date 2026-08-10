@@ -89,9 +89,12 @@ A provider can budget gas costs the same way they'd budget any other line item, 
 
 ## Fraud resistance
 
-- Claimer identifiers and damage photos are never stored on-chain directly — only their hashes, keeping PII private while making tampering detectable.
-- A photo can never be reused across claims — the image hash is checked against every prior claim.
-- Every verified claim is tied to a specific, real oracle event ID and date, not just a peril category — closing the gap between "a disaster happened nearby" and "this claim is legitimately connected to it."
+- Claimer identifiers and damage photos are never stored on-chain directly, only their hashes, keeping PII private while making tampering detectable.
+
+- A photo can never be reused across claims, the image hash is checked against every prior claim.
+
+- Every verified claim is tied to a specific, real oracle event ID and date, not just a peril category, closing the gap between "a disaster happened nearby" and "this claim is legitimately connected to it."
+
 - Per-claimer payout caps are enforced on-chain and can never be exceeded, even by the agent.
 
 ## Architecture
